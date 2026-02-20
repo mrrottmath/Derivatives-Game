@@ -1,0 +1,441 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Derivatives — Competitive Millionaire-Style (Banking + Teacher CSV) · No Libraries</title>
+<style>
+  :root{
+    --bg:#0b1020; --card:#141b34; --ink:#e8ecff; --muted:#b6c1ff; --cta:#6aa7ff; --accent:#77e0c3; --bad:#ff7a7a; --good:#76e38a; --warn:#ffd166; --gold:#ffbe3c; --steel:#2a3a7a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif; background:var(--bg); color:var(--ink)}
+  header{padding:18px 20px; background:linear-gradient(90deg,#151d44,#1b2a66); border-bottom:1px solid #22306b}
+  header h1{margin:0; font-size:20px}
+  header p{margin:6px 0 0; color:var(--muted); font-size:13px}
+  main{max-width:1180px; margin:24px auto 56px; padding:0 16px}
+  .grid{display:grid; grid-template-columns: 1.1fr 0.9fr; gap:18px}
+  .card{background:var(--card); border:1px solid #1f2750; border-radius:14px; padding:16px}
+  h2{margin:6px 0 12px; font-size:18px}
+  .tabbar{display:flex; gap:8px; margin-bottom:12px}
+  .tab{padding:8px 12px; border-radius:999px; border:1px solid #29408f; background:#0f1631; color:#cfe0ff; cursor:pointer; font-size:13px}
+  .tab.active{background:#203a8b}
+  .controls{display:flex; flex-wrap:wrap; gap:10px; align-items:end}
+  label{font-size:12px; color:var(--muted)}
+  select, input[type=\"number\"], input[type=\"text\"], input[type=\"password\"], button{background:#0f1631; color:var(--ink); border:1px solid #24306b; border-radius:10px; padding:10px 12px; font-size:14px}
+  button{cursor:pointer}
+  button.primary{background:#193a8b; border-color:#3f6af0}
+  button.good{background:#184d32; border-color:#2a7e52}
+  button.bad{background:#6c1f1f; border-color:#a83f3f}
+  button.warn{background:#6c4a1a; border-color:#b98023}
+  .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, \"Liberation Mono\", monospace}
+  .row{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+  .stack{display:flex; flex-direction:column; gap:8px}
+  .problem{font-size:18px; line-height:1.45}
+  .status{padding:10px 12px; border-radius:10px; background:#0d1430; border:1px solid #24306b; font-size:14px}
+  .status.ok{border-color:#2b7d56}
+  .status.no{border-color:#8a3333}
+  .hidden{display:none}
+  .hint, .solution{white-space:pre-wrap; background:#0c132a; border:1px dashed #2e3b7f; padding:12px; border-radius:10px; color:#d6ddff}
+  .flex-between{display:flex; justify-content:space-between; align-items:center}
+  .inputline{display:grid; grid-template-columns: 1fr auto; gap:10px}
+  .footer{margin-top:16px; color:#aab6ff; font-size:12px}
+
+  /* Ladder */
+  .ladder{list-style:none; padding:0; margin:0; display:flex; flex-direction:column-reverse; gap:6px}
+  .rung{position:relative; overflow:hidden; display:flex; justify-content:space-between; align-items:center; padding:8px 12px; border-radius:10px; background:#0f1631; border:1px solid var(--steel); color:#d9e5ff}
+  .rung .lvl{color:#8fb6ff; font-weight:700}
+  .rung .pts{color:#ffd56a; font-weight:600}
+  .rung.active{background:#1a2c6b; border-color:#4a6df5}
+  .rung.safe{border-color:var(--gold)}
+  .rung.passed{opacity:.82}
+  .rung.banked{box-shadow:inset 0 0 0 2px var(--gold)}
+  .rung .fill{position:absolute; inset:0; background:linear-gradient(90deg, rgba(255,190,60,0.18), rgba(54,101,255,0.18)); transform:translateX(-100%);}
+  .rung.passed .fill{transform:translateX(0)}
+  .rung.active .fill{transform:translateX(-30%)}
+  .rung.banked .fill{background:linear-gradient(90deg, rgba(255,190,60,0.28), rgba(255,190,60,0.1)); transform:translateX(0)}
+
+  .lifelines{display:flex; gap:8px; flex-wrap:wrap}
+  .lifeline{padding:8px 10px; border-radius:8px; border:1px solid #355; background:#0e1530; color:#cfe0ff; cursor:pointer; font-size:13px}
+  .lifeline.used{opacity:.45; cursor:not-allowed}
+  .pill{display:inline-block; padding:4px 8px; border-radius:999px; background:#11215a; border:1px solid #2240aa; color:#cfe0ff; font-size:12px}
+  .timer{font-weight:700; color:var(--gold)}
+  .bank{font-weight:700; color:var(--gold)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Derivatives — Competitive (Millionaire-Style) with Banking + Teacher CSV</h1>
+  <p>Climb the ladder by answering progressively harder derivative questions. No external libraries. No <span class=\"mono\">e^x</span> or <span class=\"mono\">ln(x)</span>. Trig limited to <b>sin</b> and <b>cos</b>.</p>
+</header>
+<main>
+  <div class=\"tabbar\">
+    <button class=\"tab active\" id=\"tabPractice\">Practice</button>
+    <button class=\"tab\" id=\"tabChallenge\">Challenge (Millionaire-Style)</button>
+  </div>
+
+  <div id=\"practicePane\" class=\"grid\">
+    <section class=\"card\">
+      <h2>Practice Mode</h2>
+      <div class=\"controls\">
+        <div>
+          <label for=\"mode\">Mode</label><br>
+          <select id=\"mode\">
+            <option value=\"basic\">Basic (power, sin x, cos x)</option>
+            <option value=\"product\">Product Rule</option>
+            <option value=\"quotient\">Quotient Rule</option>
+            <option value=\"chain\">Chain Rule</option>
+            <option value=\"combo2\">Combo of 2 Rules</option>
+          </select>
+        </div>
+        <div>
+          <label for=\"seed\">Random Seed (optional)</label><br>
+          <input id=\"seed\" type=\"number\" step=\"1\" placeholder=\"e.g., 42\" />
+        </div>
+        <div>
+          <button id=\"newBtn\" class=\"primary\">➕ New Problem</button>
+        </div>
+        <div class=\"pill\">No external libraries · Offline</div>
+      </div>
+
+      <hr style=\"border:none;border-top:1px solid #24306b; margin:14px 0;\"/>
+
+      <div class=\"problem\" id=\"problemText\">Click <b>New Problem</b> to begin.</div>
+      <div class=\"row\" style=\"margin-top:12px\"><span class=\"pill\">Find <span class=\"mono\">f'(x)</span></span></div>
+      <div class=\"inputline\" style=\"margin-top:8px\">
+        <input id=\"answer\" type=\"text\" placeholder=\"Type your derivative here, e.g. 3*x^2 + 2*cos(x)\" class=\"mono\"/>
+        <button id=\"checkBtn\" class=\"good\">✔ Check</button>
+      </div>
+      <div id=\"feedback\" class=\"status\" style=\"margin-top:10px\">Awaiting answer…</div>
+      <div class=\"row\" style=\"margin-top:10px; gap:8px\">
+        <button id=\"hintBtn\">💡 Hint</button>
+        <button id=\"solutionBtn\">📘 Show Solution</button>
+        <button id=\"nextBtn\">⏭ Next</button>
+        <button id=\"resetBtn\" class=\"bad\">↺ Reset Score</button>
+      </div>
+      <div id=\"hintBox\" class=\"hint hidden\" style=\"margin-top:10px\"></div>
+      <div id=\"solutionBox\" class=\"solution hidden\" style=\"margin-top:10px\"></div>
+
+      <div class=\"footer\">
+        <p><b>Input help:</b> Use <span class=\"mono\">*</span> for multiplication, <span class=\"mono\">^</span> for powers. Allowed: <span class=\"mono\">sin(x), cos(x), pi</span>.
+        Shorthands like <span class=\"mono\">2x</span> → <span class=\"mono\">2*x</span> are auto-corrected. No <span class=\"mono\">exp</span> or <span class=\"mono\">ln</span> accepted.</p>
+      </div>
+    </section>
+
+    <aside class=\"card\">
+      <h2>Practice Progress</h2>
+      <div class=\"status\" id=\"progressBox\">
+        <div class=\"flex-between\"><span>Correct</span><span class=\"mono\" id=\"correct\">0</span></div>
+        <div class=\"flex-between\"><span>Attempts</span><span class=\"mono\" id=\"attempts\">0</span></div>
+        <div class=\"flex-between\"><span>Streak</span><span class=\"mono\" id=\"streak\">0</span></div>
+      </div>
+
+      <h2 style=\"margin-top:18px\">How we grade answers</h2>
+      <div class=\"status\" style=\"margin-top:8px\">We compare numerically at several random x-values (tolerance ≈ 1e-4). Domain issues are avoided. Equivalent forms are accepted.</div>
+    </aside>
+  </div>
+
+  <!-- Challenge Pane -->
+  <div id=\"challengePane\" class=\"grid hidden\">
+    <section class=\"card\">
+      <h2>Challenge Mode</h2>
+      <div class=\"controls\">
+        <div>
+          <label for=\"classSeed\">Class Code (seed)</label><br>
+          <input id=\"classSeed\" type=\"number\" step=\"1\" placeholder=\"(optional)\" />
+        </div>
+        <div>
+          <label for=\"timerSelect\">Timer per question</label><br>
+          <select id=\"timerSelect\">
+            <option value=\"0\">No timer</option>
+            <option value=\"45\" selected>45 seconds</option>
+            <option value=\"60\">60 seconds</option>
+            <option value=\"90\">90 seconds</option>
+          </select>
+        </div>
+        <div>
+          <label for=\"playerName\">Player name</label><br>
+          <input id=\"playerName\" type=\"text\" placeholder=\"e.g., Alex\" />
+        </div>
+        <div>
+          <button id=\"startChallenge\" class=\"primary\">▶ Start Challenge</button>
+        </div>
+      </div>
+      <hr style=\"border:none;border-top:1px solid #24306b; margin:14px 0;\"/>
+
+      <div id=\"challengeProblem\" class=\"problem\">Press <b>Start Challenge</b> to begin your climb.</div>
+      <div class=\"row\" style=\"margin-top:6px\">
+        <span class=\"pill\">Level: <span id=\"lvlLabel\">—</span></span>
+        <span class=\"pill\">Rule(s): <span id=\"ruleLabel\">—</span></span>
+        <span class=\"pill\">Time: <span id=\"timeLeft\" class=\"timer\">—</span></span>
+        <span class=\"pill\">Bank: <span id=\"bankLabel\" class=\"bank\">0 pts</span></span>
+      </div>
+
+      <div class=\"inputline\" style=\"margin-top:8px\">
+        <input id=\"challengeAnswer\" type=\"text\" placeholder=\"Type f'(x) and press Enter\" class=\"mono\"/>
+        <div class=\"row\" style=\"gap:8px\">
+          <button id=\"lockBtn\" class=\"good\">🔒 Lock In</button>
+          <button id=\"bankBtn\" class=\"warn\">💰 Bank Now</button>
+        </div>
+      </div>
+
+      <div id=\"challengeFeedback\" class=\"status\" style=\"margin-top:10px\">—</div>
+
+      <div class=\"lifelines\" style=\"margin-top:10px\">
+        <button class=\"lifeline\" id=\"lifeRule\">📘 Reveal Rule</button>
+        <button class=\"lifeline\" id=\"lifeStructure\">📐 Show Structure</button>
+        <button class=\"lifeline\" id=\"lifePass\">⏭ Pass (skip once)</button>
+      </div>
+
+      <div id=\"structBox\" class=\"hint hidden\" style=\"margin-top:10px\"></div>
+      <div id=\"solutionBoxC\" class=\"solution hidden\" style=\"margin-top:10px\"></div>
+
+      <div class=\"footer\">
+        <p><b>Goal:</b> Reach the top rung by answering correctly. Miss once and your run ends. Your final score is the best of: your <b>Bank</b>, the last <span style=\"color:var(--gold)\">safe</span> level, or the rung you <b>Walked Away</b> with.</p>
+      </div>
+    </section>
+
+    <aside class=\"card\">
+      <h2>Prize Ladder</h2>
+      <ul id=\"ladder\" class=\"ladder\"></ul>
+
+      <div class=\"stack\" style=\"margin-top:12px\">
+        <div class=\"status\" id=\"runStatus\">Ready when you are.</div>
+        <div class=\"status\">Best: <span id=\"bestLabel\">—</span></div>
+        <div class=\"row\">
+          <button id=\"giveUpBtn\" class=\"warn\">💼 Walk Away</button>
+          <button id=\"restartBtn\" class=\"bad\">↺ Restart</button>
+        </div>
+      </div>
+
+      <h2 style=\"margin-top:18px\">Teacher Tools</h2>
+      <div class=\"stack\">
+        <div class=\"row\">
+          <input id=\"pinInput\" type=\"password\" placeholder=\"Teacher PIN (default: 314159)\" />
+          <button id=\"unlockBtn\" class=\"primary\">🔓 Unlock</button>
+        </div>
+        <div id=\"teacherTools\" class=\"hidden\">
+          <div class=\"row\">
+            <button id=\"exportCsvBtn\" class=\"primary\">⬇ Export CSV (Session)</button>
+            <button id=\"clearRunsBtn\" class=\"bad\">🗑 Clear Session</button>
+          </div>
+          <div class=\"row\">
+            <button id=\"exportBestBtn\" class=\"good\">⬇ Export Local Best</button>
+          </div>
+          <div id=\"csvFallbackBox\" class=\"hint hidden\" style=\"margin-top:10px\"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script>
+function mulberry32(a){return function(){let t=a+=0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;}}
+let rng=Math.random; function reseed(seed){ if(Number.isFinite(seed)) rng=mulberry32(seed>>>0); else rng=Math.random; }
+function randInt(lo,hi){ return lo+Math.floor(rng()*(hi-lo+1)); }
+function randPick(arr){ return arr[Math.floor(rng()*arr.length)]; }
+function chooseNonZeroInt(lo,hi,notThese=[0]){ let v=0; do{ v=randInt(lo,hi);}while(notThese.includes(v)); return v; }
+
+function buildUserFunction(src){
+  if(typeof src!=="string") throw new Error('Answer must be text.');
+  let s=src.trim().toLowerCase(); if(!s) throw new Error('Empty answer.'); s=s.replace(/\s+/g,'');
+  const allowed=/^[0-9x+\-*/^().]*((sin|cos|pi)[0-9x+\-*/^().]*)*$/; if(!allowed.test(s)) throw new Error('Use only numbers, x, + - * / ^, parentheses, sin cos, pi.');
+  s=s.replace(/(\d)(x|pi|sin|cos|\()/g,'$1*$2'); s=s.replace(/(x|pi)(\d|\(|sin|cos)/g,'$1*$2'); s=s.replace(/\)(\(|x|\d|sin|cos)/g,')*$1');
+  s=s.replace(/\^/g,'**');
+  s=s.replace(/sin\(/g,'Math.sin(').replace(/cos\(/g,'Math.cos(').replace(/pi\b/g,'Math.PI');
+  const finalAllowed=/^[0-9x+\-*/().,\s**MathsincosPI]*$/; if(!finalAllowed.test(s)) throw new Error('Invalid characters after normalization.');
+  let fn; try{ fn=new Function('x','return ('+s+');'); const t=fn(0.123); if(!Number.isFinite(t)) throw new Error(); }catch(e){ throw new Error('Could not parse your expression.'); }
+  return fn;
+}
+
+function termAxPow(a,n){ const aStr=(a===1?'':(a===-1?'-':a.toString())); if(n===0) return (a).toString(); if(n===1) return aStr+'x'; return aStr+'x^'+n; }
+function derivativeAxPow(a,n){ if(n===0) return {txt:'0', fn:(x)=>0}; const c=a*n, p=n-1; const txt=(p===0)?c.toString():((c===1?'':(c===-1?'-':c))+'x'+(p===1?'':('^'+p))); return {txt, fn:(x)=>c*Math.pow(x,p)}; }
+
+function basicFactor(){
+  const t = randPick(['xpow','sinx','cosx','lin']);
+  if(t==='xpow'){ const a=chooseNonZeroInt(-4,4,[0]); const n=randInt(1,4); const txt=termAxPow(a,n); const d=derivativeAxPow(a,n); return {txt, fn:(x)=>a*Math.pow(x,n), dfn:d.fn, dtxt:d.txt, domain:(x)=>true}; }
+  if(t==='sinx'){ return {txt:'sin(x)', fn:(x)=>Math.sin(x), dfn:(x)=>Math.cos(x), dtxt:'cos(x)', domain:(x)=>true}; }
+  if(t==='cosx'){ return {txt:'cos(x)', fn:(x)=>Math.cos(x), dfn:(x)=>-Math.sin(x), dtxt:'-sin(x)', domain:(x)=>true}; }
+  const a=chooseNonZeroInt(-6,6,[0]); const b=randInt(-6,6); const txt=`${a}*x${b>=0?'+':''}${b}`; return {txt, fn:(x)=>a*x+b, dfn:(x)=>a, dtxt:`${a}`, domain:(x)=>true};
+}
+
+function genProduct(){ let f1=basicFactor(), f2=basicFactor(); let attempts=0; while((/^[\-]?\d+\*x(?:[+\-]\d+)?$/.test(f1.txt)&&/^[\-]?\d+\*x(?:[+\-]\d+)?$/.test(f2.txt))&&attempts<10){ f2=basicFactor(); attempts++; } const prompt=`Let f(x)=(${f1.txt})*(${f2.txt}). Find f'(x).`; const hint="Product rule"; const structure=`u=${f1.txt}, v=${f2.txt}\n u'=${f1.dtxt}, v'=${f2.dtxt}`; const solution=`${structure}\n f'(x) = u'*v + u*v'`; const fprime=(x)=> f1.dfn(x)*f2.fn(x) + f1.fn(x)*f2.dfn(x); const domainOK=(x)=> f1.domain(x)&&f2.domain(x); return {prompt, rule:'Product', hint, structure, solution, fprime, domainOK}; }
+function genQuotient(){ let f1=basicFactor(), f2=basicFactor(); const prompt=`Let f(x)=(${f1.txt})/(${f2.txt}). Find f'(x).`; const hint='Quotient rule'; const structure=`u=${f1.txt}, v=${f2.txt}\n u'=${f1.dtxt}, v'=${f2.dtxt}`; const solution=`${structure}\n f'(x) = (u'*v - u*v')/(v^2)`; const fprime=(x)=> (f1.dfn(x)*f2.fn(x)-f1.fn(x)*f2.dfn(x))/(f2.fn(x)*f2.fn(x)); const domainOK=(x)=> f1.domain(x)&&f2.domain(x)&&Math.abs(f2.fn(x))>1e-8; return {prompt, rule:'Quotient', hint, structure, solution, fprime, domainOK}; }
+function genBasic(){ const type=randPick(['power','sin','cos']); if(type==='power'){ const a=chooseNonZeroInt(-6,6,[0]); const n=randInt(1,6); const f=termAxPow(a,n); const d=derivativeAxPow(a,n); return {prompt:`Let f(x) = ${f}. Find f'(x).`, rule:'Power', hint:'Power rule', structure:'—', solution:`f'(x) = ${d.txt}`, fprime:d.fn, domainOK:(x)=>true}; } if(type==='sin'){ const A=chooseNonZeroInt(-6,6,[0]); return {prompt:`Let f(x) = ${A===1?'sin(x)':(A===-1?'-sin(x)':A+'*sin(x)')}. Find f'(x).`, rule:'Basic trig', hint:'d/dx[sin]=cos', structure:'—', solution:`f'(x) = ${(A===1?'':'('+A+')*')}cos(x)`, fprime:(x)=>A*Math.cos(x), domainOK:(x)=>true}; } const A=chooseNonZeroInt(-6,6,[0]); return {prompt:`Let f(x) = ${A===1?'cos(x)':(A===-1?'-cos(x)':A+'*cos(x)')}. Find f'(x).`, rule:'Basic trig', hint:'d/dx[cos]=-sin', structure:'—', solution:`f'(x) = ${(A===1?'-':'('+(A*-1)+')*')}sin(x)`, fprime:(x)=>-A*Math.sin(x), domainOK:(x)=>true}; }
+function genChain(){ const t=randPick(['linpow','sins','coss']); if(t==='linpow'){ const a=chooseNonZeroInt(-6,6,[0]); const b=randInt(-6,6); const n=randInt(2,5); const inner=`${a}*x${b>=0?'+':''}${b}`; return {prompt:`Let f(x)=(${inner})^${n}. Find f'(x).`, rule:'Chain (power)', hint:'Chain rule', structure:`g(x)=${inner}, g'(x)=${a}`, solution:`f'(x) = ${n}*(${inner})^${n-1}*(${a})`, fprime:(x)=> n*Math.pow(a*x+b,n-1)*a, domainOK:(x)=>true}; } if(t==='sins'){ const k=chooseNonZeroInt(-6,6,[0]); const b=randInt(-6,6); const inner=`${k}*x${b>=0?'+':''}${b}`; return {prompt:`Let f(x)=sin(${inner}). Find f'(x).`, rule:'Chain (sin)', hint:'Chain rule', structure:`g(x)=${inner}, g'(x)=${k}`, solution:`f'(x) = cos(${inner})*(${k})`, fprime:(x)=>Math.cos(k*x+b)*k, domainOK:(x)=>true}; } const k=chooseNonZeroInt(-6,6,[0]); const b=randInt(-6,6); const inner=`${k}*x${b>=0?'+':''}${b}`; return {prompt:`Let f(x)=cos(${inner}). Find f'(x).`, rule:'Chain (cos)', hint:'Chain rule', structure:`g(x)=${inner}, g'(x)=${k}`, solution:`f'(x) = -sin(${inner})*(${k})`, fprime:(x)=>-Math.sin(k*x+b)*k, domainOK:(x)=>true}; }
+function genCombo2(){ const type=randPick(['prod_chain','quot_chain']); if(type==='prod_chain'){ const n=randInt(1,4); const a=chooseNonZeroInt(-5,5,[0]); const b=randInt(-5,5); const leftType=randPick(['xpow','linpow']); let uTxt,u,uPrimeTxt,uPrime; if(leftType==='xpow'){ uTxt=`x^${n}`; u=(x)=>Math.pow(x,n); uPrimeTxt=`${n}*x^${n-1}`; uPrime=(x)=>n*Math.pow(x,n-1);} else { const m=randInt(2,4); uTxt=`(${a}*x${b>=0?'+':''}${b})^${m}`; u=(x)=>Math.pow(a*x+b,m); uPrimeTxt=`${m}*(${a}*x${b>=0?'+':''}${b})^${m-1}*(${a})`; uPrime=(x)=>m*Math.pow(a*x+b,m-1)*a; }
+  const k=chooseNonZeroInt(-5,5,[0]); const c=randInt(-5,5); const rt=randPick(['sin','cos']); let vTxt,v,vPrimeTxt,vPrime; if(rt==='sin'){ vTxt=`sin(${k}*x${c>=0?'+':''}${c})`; v=(x)=>Math.sin(k*x+c); vPrimeTxt=`cos(${k}*x${c>=0?'+':''}${c})*(${k})`; vPrime=(x)=>Math.cos(k*x+c)*k;} else { vTxt=`cos(${k}*x${c>=0?'+':''}${c})`; v=(x)=>Math.cos(k*x+c); vPrimeTxt=`-sin(${k}*x${c>=0?'+':''}${c})*(${k})`; vPrime=(x)=>-Math.sin(k*x+c)*k; }
+  const prompt=`Let f(x)=(${uTxt})*(${vTxt}). Find f'(x).`; const hint='Product + Chain'; const structure=`u=${uTxt}, v=${vTxt}\n u'=${uPrimeTxt}\n v'=${vPrimeTxt}`; const solution=`${structure}\n f'(x)=u'*v + u*v'`; const fprime=(x)=>uPrime(x)*v(x)+u(x)*vPrime(x); return {prompt, rule:'Product+Chain', hint, structure, solution, fprime, domainOK:(x)=>true}; }
+  const choice=randPick(['sin_over_poly','cos_over_poly']); const k=chooseNonZeroInt(-5,5,[0]); const c=randInt(-5,5); const n=randInt(1,4); const trigTxt=(choice==='sin_over_poly')?`sin(${k}*x${c>=0?'+':''}${c})`:`cos(${k}*x${c>=0?'+':''}${c})`; const u=(x)=> (choice==='sin_over_poly')?Math.sin(k*x+c):Math.cos(k*x+c); const uPrime=(x)=> (choice==='sin_over_poly')?Math.cos(k*x+c)*k:-Math.sin(k*x+c)*k; const uPrimeTxt=(choice==='sin_over_poly')?`cos(${k}*x${c>=0?'+':''}${c})*(${k})`:`-sin(${k}*x${c>=0?'+':''}${c})*(${k})`; const v=(x)=>Math.pow(x,n)+1; const vPrime=(x)=> n*Math.pow(x,n-1); const prompt=`Let f(x)=${trigTxt}/(x^${n}+1). Find f'(x).`; const hint='Quotient + Chain'; const structure=`u=${trigTxt}, v=x^${n}+1\n u'=${uPrimeTxt}, v'=${n}*x^${n-1}`; const solution=`${structure}\n f'(x)=(u'*v - u*v')/(v^2)`; const fprime=(x)=> (uPrime(x)*v(x)-u(x)*vPrime(x))/(v(x)*v(x)); const domainOK=(x)=> Math.abs(v(x))>1e-8; return {prompt, rule:'Quotient+Chain', hint, structure, solution, fprime, domainOK};
+}
+
+function generateProblem(mode){ if(mode==='basic') return genBasic(); if(mode==='product') return genProduct(); if(mode==='quotient') return genQuotient(); if(mode==='chain') return genChain(); return genCombo2(); }
+
+const ladder = [
+  {level:1,  pts:100,   mode:'basic'},
+  {level:2,  pts:200,   mode:'basic'},
+  {level:3,  pts:300,   mode:'basic'},
+  {level:4,  pts:500,   mode:'product'},
+  {level:5,  pts:1000,  mode:'quotient'},
+  {level:6,  pts:2000,  mode:'chain'},
+  {level:7,  pts:4000,  mode:'product'},
+  {level:8,  pts:8000,  mode:'chain'},
+  {level:9,  pts:16000, mode:'quotient'},
+  {level:10, pts:32000, mode:'combo2'},
+  {level:11, pts:64000, mode:'combo2'},
+  {level:12, pts:125000,mode:'combo2'}
+];
+const safeLevels = new Set([4,8]);
+
+function generateByLevel(level){
+  const seedBase = Number(document.getElementById('classSeed').value);
+  if(Number.isFinite(seedBase)) reseed(seedBase*1000 + level*97 + Math.floor(rng()*100)); else reseed(undefined);
+  const mode = ladder.find(r=>r.level===level).mode;
+  return generateProblem(mode);
+}
+
+function pickTestPoints(domainOK){ const pts=[]; let tries=0; while(pts.length<8 && tries<400){ const x=(rng()*8-4); if(domainOK(x)) pts.push(x); tries++; } if(pts.length<5){ for(let k=-3;k<=3;k++){ const x=k+0.31; if(domainOK(x)) pts.push(x);} } return pts.slice(0,8); }
+function approximatelyEqual(a,b){ const d=Math.abs(a-b); const s=1+Math.max(Math.abs(a),Math.abs(b)); return d<=1e-4*s; }
+
+let current=null; let stats={correct:0, attempts:0, streak:0};
+function setFeedback(msg,ok){ const box=document.getElementById('feedback'); box.textContent=msg; box.classList.remove('ok','no'); if(ok===true) box.classList.add('ok'); if(ok===false) box.classList.add('no'); }
+function renderProblem(p){ document.getElementById('problemText').textContent=p.prompt; document.getElementById('hintBox').classList.add('hidden'); document.getElementById('solutionBox').classList.add('hidden'); document.getElementById('hintBox').textContent=p.hint||''; document.getElementById('solutionBox').textContent=p.solution||''; document.getElementById('answer').value=''; setFeedback('Awaiting answer…'); }
+function updateScoreboard(){ document.getElementById('correct').textContent=stats.correct; document.getElementById('attempts').textContent=stats.attempts; document.getElementById('streak').textContent=stats.streak; }
+function newProblem(){ const seedVal=document.getElementById('seed').value; reseed(seedVal===''?undefined:Number(seedVal)); const mode=document.getElementById('mode').value; current=generateProblem(mode); renderProblem(current); }
+function checkAnswer(){ if(!current){ setFeedback('Generate a problem first.'); return; } const ans=document.getElementById('answer').value; let userFn; try{ userFn=buildUserFunction(ans);}catch(e){ setFeedback('❌ '+e.message,false); stats.attempts++; stats.streak=0; updateScoreboard(); return; } const pts=pickTestPoints(current.domainOK); let pass=0, tot=0; for(const x of pts){ try{ const t=current.fprime(x), u=userFn(x); if(!Number.isFinite(t)||!Number.isFinite(u)) continue; tot++; if(approximatelyEqual(t,u)) pass++; }catch(e){} } const ok = tot>=5 && pass/tot>=0.8; stats.attempts++; if(ok){ stats.correct++; stats.streak++; setFeedback(`✅ Correct! (${pass}/${tot})`, true);} else { stats.streak=0; setFeedback(`❌ Not quite. (${pass}/${tot})`, false);} updateScoreboard(); }
+
+let ch = { level:0, running:false, lifelines:{rule:false, structure:false, pass:false}, timer:0, timerId:null, cur:null, best: null, bankedLevel:0 };
+
+function buildLadder(){ const ul=document.getElementById('ladder'); ul.innerHTML=''; for(const rung of ladder){ const li=document.createElement('li'); li.className='rung'+(safeLevels.has(rung.level)?' safe':''); li.dataset.level=rung.level; li.innerHTML=`<div class='fill'></div><span class='lvl'>${rung.level}</span><span class='pts'>${rung.pts.toLocaleString()} pts</span>`; ul.appendChild(li);} }
+function setActiveRung(level){ const nodes=[...document.querySelectorAll('.rung')]; nodes.forEach(n=>{ n.classList.remove('active','passed','banked'); const lv=Number(n.dataset.level); if(lv<level) n.classList.add('passed'); if(lv===level) n.classList.add('active'); if(ch.bankedLevel>0 && lv<=ch.bankedLevel) n.classList.add('banked'); }); }
+function safeFloor(level){ let s=0; for(const lv of safeLevels){ if(level>lv) s=Math.max(s,lv); } return s; }
+
+function getDeviceId(){ let id=localStorage.getItem('deriv_device'); if(!id){ id = 'dev-'+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2); localStorage.setItem('deriv_device', id); } return id; }
+function getRuns(){ try{ return JSON.parse(localStorage.getItem('deriv_runs')||'[]'); }catch(e){ return []; } }
+function saveRuns(arr){ localStorage.setItem('deriv_runs', JSON.stringify(arr)); }
+function appendRun(record){ const arr=getRuns(); arr.push(record); saveRuns(arr); }
+
+function rungPts(level){ const r=ladder.find(x=>x.level===level); return r? r.pts : 0; }
+function updateBankLabel(){ const lbl=document.getElementById('bankLabel'); if(ch.bankedLevel>0){ lbl.textContent = `${rungPts(ch.bankedLevel).toLocaleString()} pts (L${ch.bankedLevel})`; } else { lbl.textContent = '0 pts'; } }
+
+function resetLifelines(){ ch.lifelines={rule:false, structure:false, pass:false}; for(const id of ['lifeRule','lifeStructure','lifePass']){ const el=document.getElementById(id); el.classList.remove('used'); el.disabled=false; } document.getElementById('structBox').classList.add('hidden'); document.getElementById('solutionBoxC').classList.add('hidden'); }
+function updateBestLabel(){ const name = (localStorage.getItem('deriv_player')||'—'); const best = localStorage.getItem('deriv_best'); document.getElementById('bestLabel').textContent = (best? `${name}: Level ${best}` : '—'); }
+
+function startTimer(){ const sel=document.getElementById('timerSelect').value; const t=Number(sel); ch.timer=t; clearInterval(ch.timerId); document.getElementById('timeLeft').textContent = (t? t+'s':'—'); if(!t){ ch.timerId=null; return; } ch.timerId=setInterval(()=>{ ch.timer--; document.getElementById('timeLeft').textContent=ch.timer+'s'; if(ch.timer<=0){ clearInterval(ch.timerId); ch.timerId=null; handleWrong('⏰ Time up!'); } },1000); }
+
+function renderChallengeProblem(){ const cp=document.getElementById('challengeProblem'); const ruleLab=document.getElementById('ruleLabel'); const lvlLab=document.getElementById('lvlLabel'); const fdb=document.getElementById('challengeFeedback');
+  const p=ch.cur; cp.textContent=p.prompt; ruleLab.textContent='hidden'; lvlLab.textContent=ch.level; fdb.textContent='Answer to climb!'; fdb.classList.remove('ok','no');
+  document.getElementById('challengeAnswer').value=''; document.getElementById('structBox').classList.add('hidden'); document.getElementById('solutionBoxC').classList.add('hidden');
+}
+
+function startChallenge(){ const name=document.getElementById('playerName').value.trim(); if(name) localStorage.setItem('deriv_player', name);
+  ch.running=true; ch.level=1; ch.bankedLevel=0; resetLifelines(); updateBankLabel();
+  const seedVal=Number(document.getElementById('classSeed').value); reseed(Number.isFinite(seedVal)?seedVal:undefined);
+  ch.cur=generateByLevel(ch.level); renderChallengeProblem(); setActiveRung(ch.level); startTimer(); document.getElementById('runStatus').textContent='Run in progress…'; }
+
+function handleCorrect(){ const fdb=document.getElementById('challengeFeedback'); fdb.textContent='✅ Correct! Moving up…'; fdb.classList.remove('no'); fdb.classList.add('ok');
+  ch.level++; if(ch.level>ladder[ladder.length-1].level){ endRun(true, '🏆 You reached the top!'); return; }
+  ch.cur=generateByLevel(ch.level); renderChallengeProblem(); setActiveRung(ch.level); startTimer(); }
+
+function handleWrong(reason){ const fdb=document.getElementById('challengeFeedback'); fdb.textContent=reason||'❌ Incorrect. Run over.'; fdb.classList.remove('ok'); fdb.classList.add('no'); endRun(false); }
+
+function securedLevelOnEnd(){ const lastCleared = Math.max(ch.level-1, 0); const safe = safeFloor(ch.level); return Math.max(ch.bankedLevel, safe, lastCleared); }
+
+function endRun(victory,msg){
+  ch.running=false; clearInterval(ch.timerId); ch.timerId=null;
+  const lvlReached = victory? ladder[ladder.length-1].level : ch.level-1;
+  const secured = victory? lvlReached : securedLevelOnEnd();
+  const securedPts = rungPts(secured);
+  const status = document.getElementById('runStatus'); status.textContent = msg || (secured? `Run ended at Level ${lvlReached}. Secured Level ${secured} → ${securedPts.toLocaleString()} pts.` : `Run ended at Level ${lvlReached}.`);
+  const prevBest = Number(localStorage.getItem('deriv_best')||'0'); if(lvlReached>prevBest){ localStorage.setItem('deriv_best', String(lvlReached)); }
+  updateBestLabel();
+  const record = {
+    timestamp: new Date().toISOString(),
+    player: (localStorage.getItem('deriv_player')||''),
+    level_reached: lvlReached,
+    secured_level: secured,
+    secured_points: securedPts,
+    banked_level: ch.bankedLevel,
+    safe_floor: safeFloor(ch.level),
+    timer_seconds: Number(document.getElementById('timerSelect').value)||0,
+    used_rule: ch.lifelines.rule,
+    used_structure: ch.lifelines.structure,
+    used_pass: ch.lifelines.pass,
+    device_id: getDeviceId()
+  };
+  appendRun(record);
+}
+
+function checkChallenge(){ if(!ch.running){ document.getElementById('challengeFeedback').textContent='Start the challenge first.'; return; }
+  const ans=document.getElementById('challengeAnswer').value; let userFn; try{ userFn=buildUserFunction(ans);}catch(e){ document.getElementById('challengeFeedback').textContent='❌ '+e.message; document.getElementById('challengeFeedback').classList.add('no'); return; }
+  const pts=pickTestPoints(ch.cur.domainOK); let pass=0, tot=0; for(const x of pts){ try{ const t=ch.cur.fprime(x), u=userFn(x); if(!Number.isFinite(t)||!Number.isFinite(u)) continue; tot++; if(approximatelyEqual(t,u)) pass++; }catch(e){} }
+  const ok = tot>=5 && pass/tot>=0.8; if(ok){ handleCorrect(); } else { handleWrong('❌ Not quite.'); }
+}
+
+function useRule(){ if(ch.lifelines.rule || !ch.running) return; ch.lifelines.rule=true; document.getElementById('lifeRule').classList.add('used'); document.getElementById('lifeRule').disabled=true; document.getElementById('ruleLabel').textContent=ch.cur.rule; }
+function useStructure(){ if(ch.lifelines.structure || !ch.running) return; ch.lifelines.structure=true; document.getElementById('lifeStructure').classList.add('used'); document.getElementById('lifeStructure').disabled=true; document.getElementById('structBox').textContent=ch.cur.structure||'—'; document.getElementById('structBox').classList.remove('hidden'); }
+function usePass(){ if(ch.lifelines.pass || !ch.running) return; ch.lifelines.pass=true; document.getElementById('lifePass').classList.add('used'); document.getElementById('lifePass').disabled=true; handleCorrect(); }
+
+function bankNow(){ if(!ch.running) return; const lastCleared = ch.level-1; if(lastCleared<=0){ document.getElementById('challengeFeedback').textContent='You can bank after clearing Level 1.'; return; }
+  if(lastCleared>ch.bankedLevel){ ch.bankedLevel=lastCleared; updateBankLabel(); setActiveRung(ch.level); document.getElementById('challengeFeedback').textContent=`💰 Banked Level ${ch.bankedLevel} → ${rungPts(ch.bankedLevel).toLocaleString()} pts.`; } else {
+    document.getElementById('challengeFeedback').textContent=`Bank already at Level ${ch.bankedLevel}.`; }
+}
+
+function walkAway(){ if(!ch.running) return; const lvlReached=ch.level-1; const secured = Math.max(ch.bankedLevel, safeFloor(ch.level), lvlReached); const pts = rungPts(secured); endRun(false, `💼 You walked away at Level ${lvlReached}. Secured Level ${secured} → ${pts.toLocaleString()} pts.`); }
+function restartChallenge(){ ch.running=false; ch.level=0; ch.bankedLevel=0; resetLifelines(); updateBankLabel(); clearInterval(ch.timerId); ch.timerId=null; document.getElementById('challengeProblem').textContent='Press Start Challenge to begin your climb.'; document.getElementById('challengeFeedback').textContent='—'; document.getElementById('lvlLabel').textContent='—'; document.getElementById('ruleLabel').textContent='—'; document.getElementById('timeLeft').textContent='—'; setActiveRung(0); document.getElementById('runStatus').textContent='Ready when you are.'; }
+
+const tabPractice=document.getElementById('tabPractice'); const tabChallenge=document.getElementById('tabChallenge'); const practicePane=document.getElementById('practicePane'); const challengePane=document.getElementById('challengePane');
+function activateTab(which){ if(which==='practice'){ tabPractice.classList.add('active'); tabChallenge.classList.remove('active'); practicePane.classList.remove('hidden'); challengePane.classList.add('hidden'); } else { tabChallenge.classList.add('active'); tabPractice.classList.remove('active'); challengePane.classList.remove('hidden'); practicePane.classList.add('hidden'); } }
+
+const newBtn=document.getElementById('newBtn'); const checkBtn=document.getElementById('checkBtn'); const hintBtn=document.getElementById('hintBtn'); const solBtn=document.getElementById('solutionBtn'); const nextBtn=document.getElementById('nextBtn'); const resetBtn=document.getElementById('resetBtn');
+newBtn.addEventListener('click', newProblem); checkBtn.addEventListener('click', checkAnswer); nextBtn.addEventListener('click', newProblem);
+hintBtn.addEventListener('click', ()=>{ if(!current) return; document.getElementById('hintBox').classList.toggle('hidden');});
+solBtn.addEventListener('click', ()=>{ if(!current) return; document.getElementById('solutionBox').classList.toggle('hidden');});
+resetBtn.addEventListener('click', ()=>{ stats={correct:0, attempts:0, streak:0}; updateScoreboard(); setFeedback('Score reset. New problem?');});
+const answerEl=document.getElementById('answer'); answerEl.addEventListener('keydown',(e)=>{ if(e.key==='Enter'){ checkAnswer(); }});
+
+buildLadder(); updateBestLabel(); updateBankLabel();
+document.getElementById('startChallenge').addEventListener('click', startChallenge);
+document.getElementById('lockBtn').addEventListener('click', checkChallenge); const chAns=document.getElementById('challengeAnswer'); chAns.addEventListener('keydown',(e)=>{ if(e.key==='Enter'){ checkChallenge(); }});
+
+document.getElementById('lifeRule').addEventListener('click', useRule);
+document.getElementById('lifeStructure').addEventListener('click', useStructure);
+document.getElementById('lifePass').addEventListener('click', usePass);
+
+document.getElementById('bankBtn').addEventListener('click', bankNow);
+document.getElementById('giveUpBtn').addEventListener('click', walkAway);
+document.getElementById('restartBtn').addEventListener('click', restartChallenge);
+
+document.getElementById('unlockBtn').addEventListener('click', ()=>{
+  const DEFAULT_PIN='314159'; let teacherUnlocked=false; const pin=(document.getElementById('pinInput').value||'').trim(); const stored = localStorage.getItem('deriv_pin')||DEFAULT_PIN; if(pin===stored){ teacherUnlocked=true; document.getElementById('teacherTools').classList.remove('hidden'); } else { alert('Incorrect PIN'); }
+});
+
+document.getElementById('exportCsvBtn').addEventListener('click', ()=>{
+  const rows = (function(){ try{ return JSON.parse(localStorage.getItem('deriv_runs')||'[]'); }catch(e){ return []; } })();
+  if(!rows.length){ alert('No runs logged on this device yet.'); return; }
+  function csvEscape(v){ if(v==null) v=''; const s=String(v); if(/[",\n]/.test(s)) return '"'+s.replace(/"/g,'""')+'"'; return s; }
+  const header=['timestamp','player','level_reached','secured_level','secured_points','banked_level','safe_floor','timer_seconds','used_rule','used_structure','used_pass','device_id'];
+  const out=[header.join(',')];
+  for(const r of rows){ out.push([
+    csvEscape(r.timestamp), csvEscape(r.player), r.level_reached, r.secured_level, r.secured_points, r.banked_level, r.safe_floor, r.timer_seconds, r.used_rule, r.used_structure, r.used_pass, csvEscape(r.device_id)
+  ].join(',')); }
+  const csv=out.join('\n');
+  try{ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='derivatives_scoreboard_'+Date.now()+'.csv'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); },0); }
+  catch(e){ const box=document.getElementById('csvFallbackBox'); box.textContent=csv; box.classList.remove('hidden'); alert('Download may be blocked. The CSV has been displayed—tap and copy to your clipboard.'); }
+});
+
+document.getElementById('exportBestBtn').addEventListener('click', ()=>{
+  const name=localStorage.getItem('deriv_player')||''; const best=Number(localStorage.getItem('deriv_best')||'0'); const device=(function(){ let id=localStorage.getItem('deriv_device'); if(!id){ id = 'dev-'+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2); localStorage.setItem('deriv_device', id); } return id; })();
+  const csv = 'player,best_level,device_id\n'+(name.includes(',')?'"'+name.replace(/"/g,'""')+'"':name)+','+best+','+device;
+  try{ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='derivatives_localbest_'+Date.now()+'.csv'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); },0); }
+  catch(e){ const box=document.getElementById('csvFallbackBox'); box.textContent=csv; box.classList.remove('hidden'); alert('Download may be blocked. The CSV has been displayed—tap and copy to your clipboard.'); }
+});
+
+tabPractice.addEventListener('click', ()=>activateTab('practice'));
+tabChallenge.addEventListener('click', ()=>activateTab('challenge'));
+
+activateTab('practice');
+</script>
+</body>
+</html>
